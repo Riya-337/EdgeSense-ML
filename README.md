@@ -3,7 +3,7 @@
 **A pump-fault detector built from raw vibration and motor-current signals, tested on 6 real public datasets, with the
 failures measured and reported, not hidden.**
 
-**[Live demo](#live-demo)** · [Pipeline details](PIPELINE.md) · [Real-data results](README_REAL_DATA.md) ·
+**[▶ Live demo](https://edgesense-ml.streamlit.app/)** · [Pipeline details](PIPELINE.md) · [Real-data results](README_REAL_DATA.md) ·
 Team project with the edge-cloud gateway: [Riya-337/EdgeSense](https://github.com/Riya-337/EdgeSense)
 
 ## At a glance
@@ -24,6 +24,8 @@ needs its own healthy baseline.
 
 ## Live demo
 
+**[https://edgesense-ml.streamlit.app/](https://edgesense-ml.streamlit.app/)**
+
 `demo/app.py` generates a **fresh** 1-second window for any fault, severity, speed and background hum (seeds never
 used in training), scores it with `model.joblib`, and shows where the team's edge-cloud rule would run it
 (cloud normally; edge above 100 ms latency, when the cloud is unreachable, or on a vibration emergency).
@@ -33,8 +35,7 @@ pip install -r demo/requirements.txt
 streamlit run demo/app.py
 ```
 
-<!-- After deploying on Streamlit Community Cloud, replace the line below with the app's link. -->
-Hosted version: *coming soon*
+**Try it online: [edgesense-ml.streamlit.app](https://edgesense-ml.streamlit.app/)** (no install; the first load can take a minute if the app was asleep).
 
 ## What I found
 
