@@ -1,0 +1,124 @@
+import csv
+import math
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+import requests
+
+from decision_engine import EdgeSenseDecisionEngine, simulation_payload
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class PredictionEventTests(unittest.TestCase):
+    def test_all_simulation_csv_features_are_finite_numbers(self):
+        source = ROOT / "edgesense_ml" / "simulated_features.csv"
+        with source.open(newline="") as stream:
+            for row_number, row in enumerate(csv.DictReader(stream), start=2):
+                try:
+                    features = simulation_payload(row)["features"]
+                except (TypeError, ValueError) as exc:
+                    self.fail(f"Invalid feature in simulated_features.csv row {row_number}: {exc}")
+                self.assertTrue(
+                    all(math.isfinite(value) for value in features.values()),
+                    f"Non-finite feature in simulated_features.csv row {row_number}",
+                )
+
+    def test_synthetic_prediction_contains_all_features_and_ground_truth(self):
+        source = ROOT / "edgesense_ml" / "simulated_features.csv"
+        with source.open(newline="") as stream:
+            row = next(csv.DictReader(stream))
+        payload = simulation_payload(row)
+
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {
+            "processed_by": "AZURE_CLOUD",
+            "is_anomaly": True,
+            "confidence": 0.91,
+            "inference_time_ms": 12.5,
+        }
+        engine = EdgeSenseDecisionEngine()
+        engine.inspect_system = Mock(return_value={"edge_cpu": 0.0, "cloud_latency_ms": 25.0})
+
+        with patch("decision_engine.requests.post", return_value=response) as post:
+            result = engine.process_telemetry(payload)
+
+        self.assertIn("20.204.11.46:8002/predict", post.call_args.args[0])
+        event = result["event"]
+        expected_feature_names = set(row) - {
+            "label", "fault", "severity", "speed", "condition", "hum"
+        }
+        self.assertEqual(set(event["features"]), expected_feature_names)
+        self.assertEqual(len(event["features"]), 21)
+        self.assertEqual(event["data_source"], "synthetic")
+        self.assertEqual(event["ground_truth"]["label"], row["label"])
+        self.assertEqual(event["processing_location"], "AZURE_CLOUD")
+        self.assertTrue(event["anomaly_detected"])
+        self.assertEqual(event["anomaly_probability"], 0.91)
+        self.assertEqual(event["cloud_latency_ms"], 25.0)
+        self.assertEqual(event["inference_time_ms"], 12.5)
+        self.assertIsNotNone(event["total_round_trip_time_ms"])
+        self.assertEqual(event["routing_decision"], "AZURE_CLOUD")
+
+    def test_cloud_request_failure_falls_back_to_edge(self):
+        payload = {
+            "features": {"vib_peak": 1.0},
+            "data_source": "real",
+        }
+        edge_response = Mock()
+        edge_response.raise_for_status.return_value = None
+        edge_response.json.return_value = {
+            "processed_by": "LOCAL_EDGE",
+            "is_anomaly": False,
+            "confidence": 0.12,
+            "inference_time_ms": 8.0,
+        }
+        engine = EdgeSenseDecisionEngine()
+        engine.inspect_system = Mock(return_value={"edge_cpu": 0.0, "cloud_latency_ms": 25.0})
+
+        with patch(
+            "decision_engine.requests.post",
+            side_effect=[requests.ConnectionError("cloud unavailable"), edge_response],
+        ) as post:
+            result = engine.process_telemetry(payload)
+
+        self.assertEqual(post.call_count, 2)
+        self.assertIn("20.204.11.46:8002/predict", post.call_args_list[0].args[0])
+        self.assertIn("localhost:8001/predict", post.call_args_list[1].args[0])
+        event = result["event"]
+        self.assertEqual(event["processing_location"], "LOCAL_EDGE")
+        self.assertEqual(event["routing_decision"], "LOCAL_EDGE_FALLBACK")
+        self.assertIn("AUTOMATIC EDGE FALLBACK", event["routing_reason"])
+
+    def test_real_event_has_no_ground_truth_and_unavailable_latency_is_null(self):
+        payload = {
+            "features": {"vib_peak": 1.0},
+            "data_source": "real",
+        }
+        event = EdgeSenseDecisionEngine.prediction_event(
+            payload,
+            {
+                "processed_by": "LOCAL_EDGE",
+                "is_anomaly": False,
+                "confidence": 0.12,
+                "inference_time_ms": 8.0,
+            },
+            cloud_latency_ms=9999.0,
+            total_round_trip_time_ms=9.0,
+            routing_decision="LOCAL_EDGE",
+            routing_reason="Cloud unavailable",
+        )
+
+        self.assertEqual(event["data_source"], "real")
+        self.assertIsNone(event["ground_truth"])
+        self.assertIsNone(event["cloud_latency_ms"])
+        self.assertEqual(event["processing_location"], "LOCAL_EDGE")
+        self.assertEqual(event["routing_reason"], "Cloud unavailable")
+        self.assertTrue(event["timestamp"].endswith("+00:00"))
+
+
+if __name__ == "__main__":
+    unittest.main()

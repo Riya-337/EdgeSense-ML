@@ -1,5 +1,6 @@
 __pycache__/
 .DS_Store
 *.pyc
-data/
+data/*
+!data/decision_events.csv
 .venv/

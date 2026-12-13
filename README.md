@@ -3,7 +3,7 @@
 **A pump-fault detector built from raw vibration and motor-current signals, tested on 6 real public datasets, with the
 failures measured and reported, not hidden.**
 
-**[▶ Live demo](https://edgesense-ml.streamlit.app/)** · [Pipeline details](PIPELINE.md) · [Real-data results](README_REAL_DATA.md) ·
+**[▶ Live dashboard](https://edgesense-dashboard.onrender.com/dashboard/)** · [Quick demo](https://edgesense-ml.streamlit.app/) · [Pipeline details](PIPELINE.md) · [Real-data results](README_REAL_DATA.md) ·
 Team project with the edge-cloud gateway: [Riya-337/EdgeSense](https://github.com/Riya-337/EdgeSense)
 
 ## At a glance
@@ -22,7 +22,29 @@ Every score is measured on test conditions the model never trained on (grouped c
 are reported next to the results: mild bearing-grease contamination and stator shorts are often missed, and a new pump
 needs its own healthy baseline.
 
-## Live demo
+## Live dashboard
+
+**[edgesense-dashboard.onrender.com/dashboard](https://edgesense-dashboard.onrender.com/dashboard/)** (free hosting: the
+first visit after a quiet spell takes about a minute to wake up)
+
+The team's interactive dashboard (FastAPI back end in `dashboard/server.py`, plain HTML/JavaScript front end) has four tabs:
+
+- **Live Diagnosis:** pick a test waveform or upload a 12-column CSV, run the simulated-trained and the real NLN-EMP
+  model side by side, and see why a window was flagged and its waveform and spectrum.
+- **Edge-Cloud Monitoring:** routing decisions, latency and fallbacks from the decision engine, read from the
+  recorded log in `data/decision_events.csv`.
+- **Model Evaluation:** the evaluation reports, cross-source comparison and robustness results.
+- **System & Limits:** what the system does and does not do.
+
+On the hosted copy the edge container and the Azure model service are not running, so their live status shows as
+offline; the monitoring tab shows the recorded run.
+
+```bash
+pip install -r dashboard/requirements.txt
+uvicorn dashboard.server:app --port 8000        # then open http://localhost:8000/dashboard/
+```
+
+## Quick demo (Streamlit)
 
 **[https://edgesense-ml.streamlit.app/](https://edgesense-ml.streamlit.app/)**
 
@@ -67,6 +89,8 @@ Full numbers, per-fault recall and stress tests: [PIPELINE.md](PIPELINE.md) and 
 This repository is my part of the team project: the signal features, simulator, training, evaluation, robustness
 work and real-data pipeline. The edge-cloud gateway (decision engine, model service, Docker and Azure deployment) was
 built by my teammate [Ashi305](https://github.com/Ashi305) in [Riya-337/EdgeSense](https://github.com/Riya-337/EdgeSense).
+The dashboard (`dashboard/`) was built by the team (Smaran Y, Ashi305 and me) and copied here from the team repository so
+it can be hosted next to the models; `edgecloud/` is the team's decision engine it reads from.
 
 ## Quickstart
 
