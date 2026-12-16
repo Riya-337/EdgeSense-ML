@@ -86,6 +86,11 @@ def _load_joblib_with_warnings(path: Path) -> tuple[dict[str, Any] | None, list[
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             bundle = joblib.load(path)
+        # The models were saved with n_jobs=-1 (all cores). On a small hosted server that starts one
+        # thread per host core and runs out of memory, so predict on a single core here.
+        model = bundle.get("model") if isinstance(bundle, dict) else bundle
+        if hasattr(model, "n_jobs"):
+            model.n_jobs = 1
         msgs = sorted({str(w.message).splitlines()[0] for w in caught})
         return bundle, msgs, None
     except Exception as exc:

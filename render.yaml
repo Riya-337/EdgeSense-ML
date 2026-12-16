@@ -10,3 +10,11 @@ services:
         value: 3.12.7
       - key: EDGESENSE_DB_PATH
         value: /tmp/edgesense.db
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: MKL_NUM_THREADS
+        value: "1"
+      - key: MALLOC_ARENA_MAX
+        value: "2"
